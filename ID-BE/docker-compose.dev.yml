@@ -1,0 +1,231 @@
+version: '3.8'
+
+services:
+  # MongoDB
+  mongodb:
+    image: mongo:7
+    container_name: rkid-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - rkid-network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: rkid-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - rkid-network
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: rkid-api-gateway
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+      REDIS_URL: redis://redis:6379
+      AUTH_SERVICE_URL: http://auth-service:3001
+      ADMIN_SERVICE_URL: http://admin-service:3003
+      CONFIG_SERVICE_URL: http://config-service:3004
+      PLANNER_SERVICE_URL: http://planner-service:3005
+      FILE_SERVICE_URL: http://file-service:3006
+      BOOKING_SERVICE_URL: http://booking-service:3007
+      ANALYTICS_SERVICE_URL: http://analytics-service:3008
+      AI_SERVICE_URL: http://ai-service:8000
+      FRONTEND_URL: http://localhost:5173
+    depends_on:
+      - mongodb
+      - redis
+    volumes:
+      - ./api-gateway/src:/app/src
+    networks:
+      - rkid-network
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: rkid-auth-service
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+      JWT_SECRET_CUSTOMER: dev-customer-secret
+      JWT_SECRET_ADMIN: dev-admin-secret
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-stub}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-stub}
+      TWILIO_PHONE_NUMBER: ${TWILIO_PHONE_NUMBER:-+1234567890}
+    depends_on:
+      - mongodb
+    volumes:
+      - ./services/auth-service/src:/app/src
+    networks:
+      - rkid-network
+
+  # Config Service
+  config-service:
+    build:
+      context: ./services/config-service
+      dockerfile: Dockerfile
+    container_name: rkid-config-service
+    restart: always
+    ports:
+      - "3004:3004"
+    environment:
+      NODE_ENV: development
+      PORT: 3004
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - mongodb
+      - redis
+    volumes:
+      - ./services/config-service/src:/app/src
+    networks:
+      - rkid-network
+
+  # Admin Service
+  admin-service:
+    build:
+      context: ./services/admin-service
+      dockerfile: Dockerfile
+    container_name: rkid-admin-service
+    restart: always
+    ports:
+      - "3003:3003"
+    environment:
+      NODE_ENV: development
+      PORT: 3003
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+    depends_on:
+      - mongodb
+    volumes:
+      - ./services/admin-service/src:/app/src
+    networks:
+      - rkid-network
+
+  # Planner Service
+  planner-service:
+    build:
+      context: ./services/planner-service
+      dockerfile: Dockerfile
+    container_name: rkid-planner-service
+    restart: always
+    ports:
+      - "3005:3005"
+    environment:
+      NODE_ENV: development
+      PORT: 3005
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+    depends_on:
+      - mongodb
+    volumes:
+      - ./services/planner-service/src:/app/src
+    networks:
+      - rkid-network
+
+  # File Service
+  file-service:
+    build:
+      context: ./services/file-service
+      dockerfile: Dockerfile
+    container_name: rkid-file-service
+    restart: always
+    ports:
+      - "3006:3006"
+    environment:
+      NODE_ENV: development
+      PORT: 3006
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-rkid-uploads}
+      AWS_S3_REGION: ${AWS_S3_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-stub}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-stub}
+    depends_on:
+      - mongodb
+    volumes:
+      - ./services/file-service/src:/app/src
+    networks:
+      - rkid-network
+
+  # Booking Service
+  booking-service:
+    build:
+      context: ./services/booking-service
+      dockerfile: Dockerfile
+    container_name: rkid-booking-service
+    restart: always
+    ports:
+      - "3007:3007"
+    environment:
+      NODE_ENV: development
+      PORT: 3007
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+    depends_on:
+      - mongodb
+    volumes:
+      - ./services/booking-service/src:/app/src
+    networks:
+      - rkid-network
+
+  # Analytics Service
+  analytics-service:
+    build:
+      context: ./services/analytics-service
+      dockerfile: Dockerfile
+    container_name: rkid-analytics-service
+    restart: always
+    ports:
+      - "3008:3008"
+    environment:
+      NODE_ENV: development
+      PORT: 3008
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/rkid?authSource=admin
+    depends_on:
+      - mongodb
+    volumes:
+      - ./services/analytics-service/src:/app/src
+    networks:
+      - rkid-network
+
+  # AI Service (Python)
+  ai-service:
+    build:
+      context: ./py-services/ai-service
+      dockerfile: Dockerfile
+    container_name: rkid-ai-service
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-stub}
+    volumes:
+      - ./py-services/ai-service/app:/app/app
+    networks:
+      - rkid-network
+
+volumes:
+  mongo-data:
+
+networks:
+  rkid-network:
+    driver: bridge
